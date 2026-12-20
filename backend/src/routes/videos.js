@@ -1,6 +1,6 @@
 const express = require("express");
 const videos = require("../data/videos");
-const { requireAuth, requireRole } = require("../middleware/auth");
+const { requireAuth } = require("../middleware/auth");
 
 const router = express.Router();
 const DEFAULT_LIMIT = 5;
@@ -31,8 +31,8 @@ router.get("/:id", async (req, res) => {
   res.json({ ...video, rating });
 });
 
-// Creators only: start a new video
-router.post("/", requireAuth, requireRole("creator"), async (req, res) => {
+// Any signed-in user can post a video
+router.post("/", requireAuth, async (req, res) => {
   const title = text(req.body?.title);
   const description = text(req.body?.description);
 

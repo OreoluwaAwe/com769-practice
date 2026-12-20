@@ -6,7 +6,7 @@ import "../Login/AuthForm.css";
 export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
-  const [fields, setFields] = useState({ displayName: "", email: "", password: "", role: "consumer" });
+  const [fields, setFields] = useState({ displayName: "", email: "", password: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -19,8 +19,8 @@ export default function Register() {
     setBusy(true);
     setError("");
     try {
-      const user = await register(fields);
-      navigate(user.role === "creator" ? "/upload" : "/");
+      await register(fields);
+      navigate("/");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -42,13 +42,6 @@ export default function Register() {
       <label>
         Password
         <input name="password" type="password" value={fields.password} onChange={update} required minLength={8} autoComplete="new-password" />
-      </label>
-      <label>
-        I want to
-        <select name="role" value={fields.role} onChange={update}>
-          <option value="consumer">Watch, comment and rate videos</option>
-          <option value="creator">Upload my own videos</option>
-        </select>
       </label>
       {error && <p className="error-message">{error}</p>}
       <button type="submit" disabled={busy}>{busy ? "Creating account..." : "Create account"}</button>

@@ -15,10 +15,10 @@ export default function NavBar() {
     <header className="navbar">
       <Link to="/" className="navbar-brand">Scalable Video</Link>
       <nav className="navbar-links">
-        <NavLink to="/">Feed</NavLink>
-        {user?.role === "creator" && <NavLink to="/upload">Upload</NavLink>}
+        <NavLink to="/" end>Feed</NavLink>
         {user ? (
           <>
+            <NavLink to="/upload">Post</NavLink>
             <span className="navbar-user">{user.displayName}</span>
             <button type="button" onClick={handleSignOut}>Sign out</button>
           </>
