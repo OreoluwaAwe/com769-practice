@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --env-file=.env --watch server.js",
+    "dev": "node --env-file=.env --watch-path=./src --watch-path=./server.js server.js",
     "test": "echo \"No tests yet\" && exit 1"
   },
   "keywords": [],
