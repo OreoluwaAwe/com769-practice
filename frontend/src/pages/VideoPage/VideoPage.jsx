@@ -1,3 +1,140 @@
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router";
+import { api } from "../../api/client";
+import { useAuth } from "../../context/AuthContext";
+import "./VideoPage.css";
+
+const STARS = [1, 2, 3, 4, 5];
+
 export default function VideoPage() {
-  return <p className="page-message">Video page coming in the next part.</p>;
+  const { id } = useParams();
+  const { user, token, logout } = useAuth();
+  const [video, setVideo] = useState(null);
+  const [comments, setComments] = useState([]);
+  const [rating, setRating] = useState({ average: null, count: 0 });
+  const [commentText, setCommentText] = useState("");
+  const [error, setError] = useState("");
+  const [notFound, setNotFound] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const [v, c] = await Promise.all([api(`/videos/${id}`), api(`/videos/${id}/comments`)]);
+        if (cancelled) return;
+        setVideo(v);
+        setRating(v.rating);
+        setComments(c);
+      } catch (err) {
+        if (!cancelled) err.status === 404 ? setNotFound(true) : setError(err.message);
+      }
+    }
+    load();
+    return () => { cancelled = true; };
+  }, [id]);
+
+  function handleAuthError(err) {
+    if (err.status === 401) {
+      logout();
+      setError("Your session has ended. Sign in again to continue.");
+    } else {
+      setError(err.message);
+    }
+  }
+
+  async function handleRate(stars) {
+    setError("");
+    try {
+      setRating(await api(`/videos/${id}/rating`, { method: "PUT", body: { stars }, token }));
+    } catch (err) {
+      handleAuthError(err);
+    }
+  }
+
+  async function handleComment(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const comment = await api(`/videos/${id}/comments`, { method: "POST", body: { text: commentText }, token });
+      setComments((prev) => [comment, ...prev]);
+      setCommentText("");
+    } catch (err) {
+      handleAuthError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (notFound) return <p className="page-message">This video doesn't exist. <Link to="/">Back to the feed</Link></p>;
+  if (!video) return <p className="page-message">{error || "Loading..."}</p>;
+
+  return (
+    <article className="video-page">
+      <div className="video-page-player">
+        {video.status === "ready" ? (
+          <span className="video-page-placeholder">Video player arrives in round 6</span>
+        ) : (
+          <span className="video-page-placeholder">This video is still {video.status}.</span>
+        )}
+      </div>
+
+      <div className="video-page-details">
+        <h1>{video.title}</h1>
+        <p className="video-page-meta">{video.creatorName} · {video.views} views</p>
+        {video.description && <p>{video.description}</p>}
+
+        <section className="video-page-rating" aria-label="Rating">
+          <p>
+            {rating.count ? `${rating.average} out of 5 from ${rating.count} rating${rating.count === 1 ? "" : "s"}` : "No ratings yet"}
+          </p>
+          {user ? (
+            <div className="video-page-stars">
+              {STARS.map((n) => (
+                <button key={n} type="button" onClick={() => handleRate(n)} aria-label={`Rate ${n} out of 5`}>
+                  {n}★
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="page-message"><Link to="/login">Sign in</Link> to rate and comment.</p>
+          )}
+        </section>
+
+        {error && <p className="error-message">{error}</p>}
+
+        <section className="video-page-comments">
+          <h2>Comments</h2>
+          {user && (
+            <form onSubmit={handleComment} className="video-page-comment-form">
+              <textarea
+                value={commentText}
+                onChange={(e) => setCommentText(e.target.value)}
+                maxLength={500}
+                rows={3}
+                placeholder="Add a comment"
+                required
+              />
+              <button type="submit" disabled={busy || !commentText.trim()}>
+                {busy ? "Posting..." : "Post comment"}
+              </button>
+            </form>
+          )}
+          {comments.length === 0 ? (
+            <p className="page-message">No comments yet.</p>
+          ) : (
+            <ul className="video-page-comment-list">
+              {comments.map((c) => (
+                <li key={c.id}>
+                  <strong>{c.userName}</strong>
+                  <p>{c.text}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </article>
+  );
 }
