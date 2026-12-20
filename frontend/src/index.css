@@ -1,0 +1,37 @@
+:root {
+  --ink: #1b1d29;
+  --paper: #f6f7fb;
+  --card: #ffffff;
+  --muted: #6b6f80;
+  --accent: #3d5afe;
+  --accent-ink: #ffffff;
+  --danger: #c62828;
+  --line: #e2e4ee;
+  --radius: 12px;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+a { color: var(--accent); }
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+  border-radius: 8px;
+  padding: 0.6rem 1.1rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+button:disabled { opacity: 0.6; cursor: default; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.app-main { max-width: 1100px; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+.page-message { color: var(--muted); }
+.error-message { color: var(--danger); }

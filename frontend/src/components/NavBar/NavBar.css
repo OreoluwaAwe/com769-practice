@@ -1,0 +1,14 @@
+.navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 1.25rem;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+.navbar-brand { font-weight: 700; color: var(--ink); text-decoration: none; }
+.navbar-links { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.navbar-links a { text-decoration: none; color: var(--muted); }
+.navbar-links a.active { color: var(--ink); font-weight: 600; }
+.navbar-user { color: var(--muted); }

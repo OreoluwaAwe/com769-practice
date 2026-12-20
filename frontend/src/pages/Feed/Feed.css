@@ -1,0 +1,7 @@
+.feed-heading { margin: 0 0 1rem; }
+.feed-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 1rem;
+}
+.feed-more { display: block; margin: 1.5rem auto 0; }
