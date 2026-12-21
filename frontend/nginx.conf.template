@@ -1,0 +1,26 @@
+server {
+  listen 8080;
+  server_name _;
+  root /usr/share/nginx/html;
+
+  # Send /api/... to the backend, without the /api prefix
+  location /api/ {
+    proxy_pass ${API_URL}/;
+    proxy_http_version 1.1;
+    proxy_set_header Host ${API_HOST};
+    proxy_ssl_server_name on;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  }
+
+  # Built JS and CSS have a hash in the file name, so they can be cached for a year
+  location /assets/ {
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    try_files $uri =404;
+  }
+
+  # index.html must always be checked, so users get new versions straight away
+  location / {
+    add_header Cache-Control "no-cache";
+    try_files $uri /index.html;
+  }
+}
