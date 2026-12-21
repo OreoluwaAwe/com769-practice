@@ -1,16 +1,19 @@
 const express = require("express");
+const config = require("../config");
 const videos = require("../data/videos");
+const storage = require("../storage");
 const { requireAuth } = require("../middleware/auth");
 
 const router = express.Router();
 const DEFAULT_LIMIT = 5;
 const MAX_LIMIT = 20;
+const VIDEO_TYPES = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm" };
 
 function text(value) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-// Feed: newest first, a few at a time
+// Feed: ready videos, newest first, a few at a time
 router.get("/", async (req, res) => {
   const requested = Number.parseInt(req.query.limit, 10) || DEFAULT_LIMIT;
   const limit = Math.min(Math.max(requested, 1), MAX_LIMIT);
@@ -22,19 +25,22 @@ router.get("/", async (req, res) => {
   res.json(page);
 });
 
-// One video, with its rating
+// One video, with its rating and (if ready) a link to play it
 router.get("/:id", async (req, res) => {
   const video = await videos.getVideo(req.params.id);
   if (!video) return res.status(404).json({ error: "Video not found" });
 
   const rating = await videos.getRatingSummary(video.id);
-  res.json({ ...video, rating });
+  const playbackUrl = video.status === "ready" && video.blobName ? await storage.getPlaybackUrl(video.blobName) : null;
+  res.json({ ...video, rating, playbackUrl });
 });
 
-// Any signed-in user can post a video
+// Step 1 of posting: save the details and hand back a 15-minute upload link
 router.post("/", requireAuth, async (req, res) => {
   const title = text(req.body?.title);
   const description = text(req.body?.description);
+  const contentType = req.body?.contentType;
+  const size = req.body?.size;
 
   if (!title || title.length > 100) {
     return res.status(400).json({ error: "Title is required and must be 100 characters or fewer" });
@@ -42,14 +48,51 @@ router.post("/", requireAuth, async (req, res) => {
   if (description.length > 1000) {
     return res.status(400).json({ error: "Description must be 1000 characters or fewer" });
   }
+  if (!VIDEO_TYPES[contentType]) {
+    return res.status(400).json({ error: "Choose an MP4, MOV or WebM video" });
+  }
+  if (!Number.isInteger(size) || size <= 0 || size > config.maxUploadBytes) {
+    return res.status(400).json({ error: `Videos must be ${config.maxUploadMb} MB or smaller` });
+  }
 
   const video = await videos.createVideo({
     title,
     description,
     creatorId: req.user.sub,
     creatorName: req.user.name,
+    contentType,
+    size,
+    extension: VIDEO_TYPES[contentType],
   });
-  res.status(201).json(video);
+  const uploadUrl = await storage.getUploadUrl(video.blobName);
+  res.status(201).json({ video, uploadUrl });
+});
+
+// Step 2 of posting: the browser says the file has arrived; check it before publishing
+router.post("/:id/complete", requireAuth, async (req, res) => {
+  const video = await videos.getVideo(req.params.id);
+  if (!video) return res.status(404).json({ error: "Video not found" });
+  if (video.creatorId !== req.user.sub) {
+    return res.status(403).json({ error: "You can only finish your own uploads" });
+  }
+  if (video.status !== "uploading") return res.json(video); // already finished: safe to call twice
+
+  const blob = await storage.getBlobInfo(video.blobName);
+  if (!blob) {
+    return res.status(400).json({ error: "The video file hasn't arrived. Try uploading it again." });
+  }
+  if (blob.size > config.maxUploadBytes) {
+    await storage.deleteBlob(video.blobName);
+    await videos.updateVideo(video.id, { status: "failed" });
+    return res.status(400).json({ error: `Videos must be ${config.maxUploadMb} MB or smaller` });
+  }
+
+  const updated = await videos.updateVideo(video.id, {
+    status: "ready",
+    size: blob.size,
+    uploadedAt: new Date().toISOString(),
+  });
+  res.json(updated);
 });
 
 // Comments

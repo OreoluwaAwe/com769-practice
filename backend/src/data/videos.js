@@ -18,14 +18,14 @@ async function readItem(container, id, partitionKey) {
   }
 }
 
-// Feed: newest first. The cursor is the createdAt of the last video sent.
+// Feed: ready videos only, newest first. The cursor is the createdAt of the last video sent.
 async function listVideos({ limit, cursor }) {
   if (cursor && Number.isNaN(Date.parse(cursor))) return null;
 
   const parameters = [{ name: "@take", value: limit + 1 }];
-  let query = "SELECT TOP @take * FROM c ORDER BY c.createdAt DESC";
+  let query = "SELECT TOP @take * FROM c WHERE c.status = 'ready' ORDER BY c.createdAt DESC";
   if (cursor) {
-    query = "SELECT TOP @take * FROM c WHERE c.createdAt < @cursor ORDER BY c.createdAt DESC";
+    query = "SELECT TOP @take * FROM c WHERE c.status = 'ready' AND c.createdAt < @cursor ORDER BY c.createdAt DESC";
     parameters.push({ name: "@cursor", value: cursor });
   }
 
@@ -39,18 +39,29 @@ async function getVideo(id) {
   return readItem(db.videos, id, id);
 }
 
-async function createVideo({ title, description, creatorId, creatorName }) {
+async function createVideo({ title, description, creatorId, creatorName, contentType, size, extension }) {
+  const id = randomUUID();
   const video = {
-    id: randomUUID(),
+    id,
     title,
     description,
     creatorId,
     creatorName,
     status: "uploading",
+    contentType,
+    size,
+    blobName: `${id}/original.${extension}`,
     views: 0,
     createdAt: new Date().toISOString(),
   };
   const { resource } = await db.videos.items.create(video);
+  return clean(resource);
+}
+
+// Change only the fields given, using a Cosmos DB partial update (patch)
+async function updateVideo(id, changes) {
+  const operations = Object.entries(changes).map(([key, value]) => ({ op: "set", path: `/${key}`, value }));
+  const { resource } = await db.videos.item(id, id).patch(operations);
   return clean(resource);
 }
 
@@ -89,4 +100,13 @@ async function getRatingSummary(videoId) {
   return { average: count ? Math.round((total / count) * 10) / 10 : null, count };
 }
 
-module.exports = { listVideos, getVideo, createVideo, listComments, addComment, setRating, getRatingSummary };
+module.exports = {
+  listVideos,
+  getVideo,
+  createVideo,
+  updateVideo,
+  listComments,
+  addComment,
+  setRating,
+  getRatingSummary,
+};

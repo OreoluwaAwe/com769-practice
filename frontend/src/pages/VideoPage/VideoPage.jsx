@@ -70,13 +70,18 @@ export default function VideoPage() {
   if (notFound) return <p className="page-message">This video doesn't exist. <Link to="/">Back to the feed</Link></p>;
   if (!video) return <p className="page-message">{error || "Loading..."}</p>;
 
+  let playerMessage = "";
+  if (video.status === "uploading") playerMessage = "This video is still uploading.";
+  else if (video.status === "failed") playerMessage = "This upload didn't work. Try posting the video again.";
+  else if (!video.playbackUrl) playerMessage = "This sample has no video file.";
+
   return (
     <article className="video-page">
       <div className="video-page-player">
-        {video.status === "ready" ? (
-          <span className="video-page-placeholder">Video player arrives in round 6</span>
+        {playerMessage ? (
+          <span className="video-page-placeholder">{playerMessage}</span>
         ) : (
-          <span className="video-page-placeholder">This video is still {video.status}.</span>
+          <video className="video-page-video" src={video.playbackUrl} controls playsInline preload="metadata" />
         )}
       </div>
 
@@ -87,7 +92,9 @@ export default function VideoPage() {
 
         <section className="video-page-rating" aria-label="Rating">
           <p>
-            {rating.count ? `${rating.average} out of 5 from ${rating.count} rating${rating.count === 1 ? "" : "s"}` : "No ratings yet"}
+            {rating.count
+              ? `${rating.average} out of 5 from ${rating.count} rating${rating.count === 1 ? "" : "s"}`
+              : "No ratings yet"}
           </p>
           {user ? (
             <div className="video-page-stars">
