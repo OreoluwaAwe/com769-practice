@@ -1,0 +1,161 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * *" # every day at 06:17 UTC, even if nobody pushes
+  workflow_dispatch: # a "Run workflow" button in the Actions tab
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: false # never cancel a deployment halfway through
+
+env:
+  ACR_NAME: awesoncom769cw2
+  RESOURCE_GROUP: com769-Awesoncw2
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  frontend:
+    name: Frontend lint and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  worker:
+    name: Worker checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+      - run: npm ci
+      - name: Check the code parses
+        run: node --check src/index.js
+      - name: Check the image builds and contains FFmpeg
+        run: |
+          docker build -t worker-check .
+          docker run --rm --entrypoint ffmpeg worker-check -version
+
+  deploy:
+    name: Build and deploy to Azure
+    needs: [backend, frontend, worker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      id-token: write # lets GitHub prove to Azure who is asking (OpenID Connect)
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Sign in to Azure (no password)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Name this release after the commit
+        run: |
+          echo "TAG=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          echo "REVISION_SUFFIX=sha-${GITHUB_SHA::7}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
+          echo "REGISTRY=${ACR_NAME}.azurecr.io" >> "$GITHUB_ENV"
+
+      - name: Build and push the three images
+        run: |
+          az acr login --name "$ACR_NAME"
+          for pair in api:backend web:frontend worker:worker; do
+            name="${pair%%:*}"; folder="${pair##*:}"
+            docker build -t "$REGISTRY/scalable-$name:$TAG" "$folder"
+            docker push "$REGISTRY/scalable-$name:$TAG"
+          done
+
+      - name: "API: deploy a new revision with no traffic (blue-green)"
+        run: |
+          set -euo pipefail
+          NEW="scalable-api--$REVISION_SUFFIX"
+          echo "NEW_REVISION=$NEW" >> "$GITHUB_ENV"
+          OLD=$(az containerapp ingress traffic show --name scalable-api --resource-group "$RESOURCE_GROUP" \
+            --query "[?weight > \`0\`].revisionName | [0]" -o tsv)
+          echo "OLD_REVISION=$OLD" >> "$GITHUB_ENV"
+          echo "Users stay on $OLD while $NEW is tested"
+          az containerapp update --name scalable-api --resource-group "$RESOURCE_GROUP" \
+            --image "$REGISTRY/scalable-api:$TAG" --revision-suffix "$REVISION_SUFFIX" --output none
+
+      - name: "API: smoke test the new revision on its private address"
+        run: |
+          set -euo pipefail
+          FQDN=$(az containerapp revision show --name scalable-api --resource-group "$RESOURCE_GROUP" \
+            --revision "$NEW_REVISION" --query properties.fqdn -o tsv)
+          echo "Testing https://$FQDN (no users are sent here yet)"
+          curl --fail --silent --show-error --retry 12 --retry-delay 10 --retry-all-errors "https://$FQDN/health"
+          echo
+          curl --fail --silent --show-error --output /dev/null "https://$FQDN/videos?limit=1"
+          echo "Feed endpoint OK"
+
+      - name: "API: switch all traffic to the new revision"
+        run: |
+          set -euo pipefail
+          if [ -n "$OLD_REVISION" ] && [ "$OLD_REVISION" != "$NEW_REVISION" ]; then
+            az containerapp ingress traffic set --name scalable-api --resource-group "$RESOURCE_GROUP" \
+              --revision-weight "$NEW_REVISION=100" "$OLD_REVISION=0" --output none
+          else
+            az containerapp ingress traffic set --name scalable-api --resource-group "$RESOURCE_GROUP" \
+              --revision-weight "$NEW_REVISION=100" --output none
+          fi
+          az containerapp ingress traffic show --name scalable-api --resource-group "$RESOURCE_GROUP" -o table
+
+      - name: "API: if anything failed, take the new revision out (users never saw it)"
+        if: failure() && env.NEW_REVISION != ''
+        run: |
+          az containerapp revision deactivate --name scalable-api --resource-group "$RESOURCE_GROUP" \
+            --revision "$NEW_REVISION" || true
+          echo "Rolled back: users are still on $OLD_REVISION"
+
+      - name: "Website and worker: rolling update"
+        run: |
+          set -euo pipefail
+          az containerapp update --name scalable-web --resource-group "$RESOURCE_GROUP" \
+            --image "$REGISTRY/scalable-web:$TAG" --output none
+          az containerapp update --name scalable-worker --resource-group "$RESOURCE_GROUP" \
+            --image "$REGISTRY/scalable-worker:$TAG" --output none
+          echo "Released $TAG"
