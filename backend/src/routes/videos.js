@@ -13,7 +13,20 @@ function text(value) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-// Feed: ready videos, newest first, a few at a time
+// Add short-lived links to the converted video and thumbnail.
+// Older uploads made before the worker existed play from the original file.
+async function withLinks(video) {
+  const thumbnailUrl = video.thumbnailBlob ? await storage.getReadUrl("media", video.thumbnailBlob) : null;
+  let playbackUrl = null;
+  if (video.status === "ready" && video.playbackBlob) {
+    playbackUrl = await storage.getReadUrl("media", video.playbackBlob);
+  } else if (video.status === "ready" && video.blobName) {
+    playbackUrl = await storage.getReadUrl("uploads", video.blobName);
+  }
+  return { ...video, thumbnailUrl, playbackUrl };
+}
+
+// Feed: ready videos, newest first, a few at a time, with thumbnails
 router.get("/", async (req, res) => {
   const requested = Number.parseInt(req.query.limit, 10) || DEFAULT_LIMIT;
   const limit = Math.min(Math.max(requested, 1), MAX_LIMIT);
@@ -22,17 +35,17 @@ router.get("/", async (req, res) => {
   if (!page) {
     return res.status(400).json({ error: "This page of the feed is out of date. Reload the feed." });
   }
-  res.json(page);
+  const items = await Promise.all(page.items.map(withLinks));
+  res.json({ items, nextCursor: page.nextCursor });
 });
 
-// One video, with its rating and (if ready) a link to play it
+// One video, with its rating and links
 router.get("/:id", async (req, res) => {
   const video = await videos.getVideo(req.params.id);
   if (!video) return res.status(404).json({ error: "Video not found" });
 
   const rating = await videos.getRatingSummary(video.id);
-  const playbackUrl = video.status === "ready" && video.blobName ? await storage.getPlaybackUrl(video.blobName) : null;
-  res.json({ ...video, rating, playbackUrl });
+  res.json({ ...(await withLinks(video)), rating });
 });
 
 // Step 1 of posting: save the details and hand back a 15-minute upload link
@@ -68,7 +81,7 @@ router.post("/", requireAuth, async (req, res) => {
   res.status(201).json({ video, uploadUrl });
 });
 
-// Step 2 of posting: the browser says the file has arrived; check it before publishing
+// Step 2 of posting: check the file, then hand it to the worker through the queue
 router.post("/:id/complete", requireAuth, async (req, res) => {
   const video = await videos.getVideo(req.params.id);
   if (!video) return res.status(404).json({ error: "Video not found" });
@@ -87,11 +100,18 @@ router.post("/:id/complete", requireAuth, async (req, res) => {
     return res.status(400).json({ error: `Videos must be ${config.maxUploadMb} MB or smaller` });
   }
 
+  // Mark it processing BEFORE queueing, so a fast worker can't finish first and be overwritten
   const updated = await videos.updateVideo(video.id, {
-    status: "ready",
+    status: "processing",
     size: blob.size,
     uploadedAt: new Date().toISOString(),
   });
+  try {
+    await storage.enqueueConversion(video.id);
+  } catch (err) {
+    await videos.updateVideo(video.id, { status: "uploading" }); // let the user try again
+    throw err;
+  }
   res.json(updated);
 });
 

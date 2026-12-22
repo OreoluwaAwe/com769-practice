@@ -7,6 +7,9 @@ export default function VideoCard({ video }) {
   return (
     <Link to={`/videos/${video.id}`} className="video-card">
       <div className="video-card-thumb">
+        {video.thumbnailUrl && (
+          <img className="video-card-image" src={video.thumbnailUrl} alt="" loading="lazy" />
+        )}
         {video.status !== "ready" && (
           <span className="video-card-status">{STATUS_LABELS[video.status] ?? video.status}</span>
         )}

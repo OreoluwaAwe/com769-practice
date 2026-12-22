@@ -14,6 +14,8 @@ module.exports = {
   cosmosDatabase: process.env.COSMOS_DATABASE || "videoapp",
   storageConnectionString: required("STORAGE_CONNECTION_STRING"),
   uploadsContainer: process.env.UPLOADS_CONTAINER || "uploads",
+  mediaContainer: process.env.MEDIA_CONTAINER || "media",
+  queueName: process.env.QUEUE_NAME || "video-jobs",
   maxUploadMb,
   maxUploadBytes: maxUploadMb * 1024 * 1024,
 };

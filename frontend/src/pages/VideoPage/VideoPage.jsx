@@ -5,6 +5,7 @@ import { useAuth } from "../../context/AuthContext";
 import "./VideoPage.css";
 
 const STARS = [1, 2, 3, 4, 5];
+const CHECK_EVERY_MS = 5000;
 
 export default function VideoPage() {
   const { id } = useParams();
@@ -17,6 +18,7 @@ export default function VideoPage() {
   const [notFound, setNotFound] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  // First load: the video and its comments together
   useEffect(() => {
     let cancelled = false;
     async function load() {
@@ -33,6 +35,21 @@ export default function VideoPage() {
     load();
     return () => { cancelled = true; };
   }, [id]);
+
+  // While the worker is converting it, check back every few seconds
+  const status = video?.status;
+  useEffect(() => {
+    if (status !== "processing" && status !== "uploading") return;
+    const timer = setInterval(async () => {
+      try {
+        const v = await api(`/videos/${id}`);
+        setVideo(v);
+      } catch {
+        // ignore a missed check; the next one will try again
+      }
+    }, CHECK_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [id, status]);
 
   function handleAuthError(err) {
     if (err.status === 401) {
@@ -72,7 +89,8 @@ export default function VideoPage() {
 
   let playerMessage = "";
   if (video.status === "uploading") playerMessage = "This video is still uploading.";
-  else if (video.status === "failed") playerMessage = "This upload didn't work. Try posting the video again.";
+  else if (video.status === "processing") playerMessage = "Converting your video. This page updates by itself when it's ready.";
+  else if (video.status === "failed") playerMessage = "This video couldn't be converted. Try posting it again.";
   else if (!video.playbackUrl) playerMessage = "This sample has no video file.";
 
   return (
@@ -81,7 +99,14 @@ export default function VideoPage() {
         {playerMessage ? (
           <span className="video-page-placeholder">{playerMessage}</span>
         ) : (
-          <video className="video-page-video" src={video.playbackUrl} controls playsInline preload="metadata" />
+          <video
+            className="video-page-video"
+            src={video.playbackUrl}
+            poster={video.thumbnailUrl ?? undefined}
+            controls
+            playsInline
+            preload="metadata"
+          />
         )}
       </div>
 
