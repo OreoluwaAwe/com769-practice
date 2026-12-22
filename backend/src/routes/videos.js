@@ -3,6 +3,7 @@ const config = require("../config");
 const videos = require("../data/videos");
 const storage = require("../storage");
 const ai = require("../ai");
+const cache = require("../cache");
 const { requireAuth } = require("../middleware/auth");
 
 const router = express.Router();
@@ -27,17 +28,27 @@ async function withLinks(video) {
   return { ...video, thumbnailUrl, playbackUrl };
 }
 
-// Feed: ready videos, newest first, a few at a time, with thumbnails
+// Feed: ready videos, newest first, a few at a time, with thumbnails.
+// Cached for a few seconds (cache-aside), because everyone sees the same feed.
 router.get("/", async (req, res) => {
   const requested = Number.parseInt(req.query.limit, 10) || DEFAULT_LIMIT;
   const limit = Math.min(Math.max(requested, 1), MAX_LIMIT);
+  const cursor = typeof req.query.cursor === "string" ? req.query.cursor : "";
+  const ttlMs = config.feedCacheSeconds * 1000;
 
-  const page = await videos.listVideos({ limit, cursor: req.query.cursor });
+  const { value: page, hit } = await cache.getOrLoad(`feed:${limit}:${cursor}`, ttlMs, async () => {
+    const result = await videos.listVideos({ limit, cursor: cursor || undefined });
+    if (!result) return null;
+    const items = await Promise.all(result.items.map(withLinks));
+    return { items, nextCursor: result.nextCursor };
+  });
+
   if (!page) {
     return res.status(400).json({ error: "This page of the feed is out of date. Reload the feed." });
   }
-  const items = await Promise.all(page.items.map(withLinks));
-  res.json({ items, nextCursor: page.nextCursor });
+  res.set("X-Cache", ttlMs > 0 ? (hit ? "HIT" : "MISS") : "OFF");
+  if (ttlMs > 0) res.set("Cache-Control", `public, max-age=${config.feedCacheSeconds}`);
+  res.json(page);
 });
 
 // One video, with its rating, viewers' sentiment and links

@@ -19,6 +19,9 @@ module.exports = {
   maxUploadMb,
   maxUploadBytes: maxUploadMb * 1024 * 1024,
 
+  // How long a page of the feed is cached, in seconds. 0 switches the cache off (used for the baseline test).
+  feedCacheSeconds: Number(process.env.FEED_CACHE_SECONDS ?? 10),
+
   // Azure AI. If an endpoint is missing, that check is skipped and a warning is logged at startup.
   contentSafety: {
     endpoint: process.env.CONTENT_SAFETY_ENDPOINT || "",
