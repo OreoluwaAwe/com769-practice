@@ -1,7 +1,7 @@
-import { createContext, useContext, useState } from "react";
+import { useState } from "react";
 import { api } from "../api/client";
+import { AuthContext } from "./AuthContext";
 
-const AuthContext = createContext(null);
 const STORAGE_KEY = "auth";
 
 function loadSaved() {
@@ -34,8 +34,4 @@ export function AuthProvider({ children }) {
 
   const value = { user: auth?.user ?? null, token: auth?.token ?? null, login, register, logout };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth() {
-  return useContext(AuthContext);
 }

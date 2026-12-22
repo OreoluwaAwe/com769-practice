@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --env-file=.env --watch-path=./src --watch-path=./server.js server.js",
-    "test": "echo \"No tests yet\" && exit 1",
+    "test": "node --test",
     "seed": "node --env-file=.env scripts/seed.js"
   },
   "keywords": [],
@@ -20,5 +20,8 @@
     "bcryptjs": "^3.0.3",
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.2"
   }
 }

@@ -5,20 +5,45 @@ import "./Feed.css";
 
 const PAGE_SIZE = 6;
 
+function feedUrl(cursor) {
+  const query = new URLSearchParams({ limit: PAGE_SIZE });
+  if (cursor) query.set("cursor", cursor);
+  return `/videos?${query}`;
+}
+
 export default function Feed() {
   const [videos, setVideos] = useState([]);
   const [cursor, setCursor] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true); // start loading: the first page is fetched straight away
   const [error, setError] = useState("");
 
-  async function loadPage(nextCursor) {
+  // First page: state only changes when the response arrives, never synchronously in the effect
+  useEffect(() => {
+    let cancelled = false;
+    api(feedUrl(null))
+      .then((page) => {
+        if (cancelled) return;
+        setVideos(page.items);
+        setCursor(page.nextCursor);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Later pages: started by the "Load more" button, so setting state here is fine
+  async function loadMore() {
     setLoading(true);
     setError("");
     try {
-      const query = new URLSearchParams({ limit: PAGE_SIZE });
-      if (nextCursor) query.set("cursor", nextCursor);
-      const page = await api(`/videos?${query}`);
-      setVideos((prev) => (nextCursor ? [...prev, ...page.items] : page.items));
+      const page = await api(feedUrl(cursor));
+      setVideos((prev) => [...prev, ...page.items]);
       setCursor(page.nextCursor);
     } catch (err) {
       setError(err.message);
@@ -27,16 +52,13 @@ export default function Feed() {
     }
   }
 
-  useEffect(() => {
-    loadPage(null);
-  }, []);
-
   return (
     <section>
       <h1 className="feed-heading">Latest videos</h1>
       {error && <p className="error-message">{error}</p>}
+      {loading && videos.length === 0 && <p className="page-message">Loading videos...</p>}
       {!loading && !error && videos.length === 0 && (
-        <p className="page-message">No videos yet. Creators can upload the first one.</p>
+        <p className="page-message">No videos yet. Be the first to post one.</p>
       )}
       <div className="feed-grid">
         {videos.map((video) => (
@@ -44,7 +66,7 @@ export default function Feed() {
         ))}
       </div>
       {cursor && (
-        <button type="button" className="feed-more" onClick={() => loadPage(cursor)} disabled={loading}>
+        <button type="button" className="feed-more" onClick={loadMore} disabled={loading}>
           {loading ? "Loading..." : "Load more"}
         </button>
       )}
