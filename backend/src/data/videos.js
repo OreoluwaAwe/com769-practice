@@ -79,10 +79,32 @@ async function listComments(videoId) {
   return resources.map(clean);
 }
 
-async function addComment({ videoId, userId, userName, text }) {
-  const comment = { id: randomUUID(), videoId, userId, userName, text, createdAt: new Date().toISOString() };
+async function addComment({ videoId, userId, userName, text, sentiment, sentimentScores, safety }) {
+  const comment = {
+    id: randomUUID(),
+    videoId,
+    userId,
+    userName,
+    text,
+    sentiment, // positive | neutral | negative | mixed | null if the service was unavailable
+    sentimentScores,
+    safety, // { checked, worst } so you can audit what was let through
+    createdAt: new Date().toISOString(),
+  };
   const { resource } = await db.comments.items.create(comment);
   return clean(resource);
+}
+
+// How viewers feel about a video: counts of each sentiment, from one partition
+async function getSentimentSummary(videoId) {
+  const { resources } = await db.comments.items
+    .query("SELECT c.sentiment AS label, COUNT(1) AS count FROM c GROUP BY c.sentiment", { partitionKey: videoId })
+    .fetchAll();
+  const summary = { positive: 0, neutral: 0, negative: 0, mixed: 0 };
+  for (const row of resources) {
+    if (row.label in summary) summary[row.label] = row.count;
+  }
+  return summary;
 }
 
 // id = userId inside the video's partition, so each user has exactly one rating per video
@@ -107,6 +129,7 @@ module.exports = {
   updateVideo,
   listComments,
   addComment,
+  getSentimentSummary,
   setRating,
   getRatingSummary,
 };

@@ -18,4 +18,15 @@ module.exports = {
   queueName: process.env.QUEUE_NAME || "video-jobs",
   maxUploadMb,
   maxUploadBytes: maxUploadMb * 1024 * 1024,
+
+  // Azure AI. If an endpoint is missing, that check is skipped and a warning is logged at startup.
+  contentSafety: {
+    endpoint: process.env.CONTENT_SAFETY_ENDPOINT || "",
+    key: process.env.CONTENT_SAFETY_KEY || "",
+    blockAtSeverity: Number(process.env.SAFETY_BLOCK_SEVERITY) || 4, // 0 safe, 2 low, 4 medium, 6 high
+  },
+  language: {
+    endpoint: process.env.LANGUAGE_ENDPOINT || "",
+    key: process.env.LANGUAGE_KEY || "",
+  },
 };

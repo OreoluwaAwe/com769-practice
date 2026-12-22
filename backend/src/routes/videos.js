@@ -2,6 +2,7 @@ const express = require("express");
 const config = require("../config");
 const videos = require("../data/videos");
 const storage = require("../storage");
+const ai = require("../ai");
 const { requireAuth } = require("../middleware/auth");
 
 const router = express.Router();
@@ -39,13 +40,17 @@ router.get("/", async (req, res) => {
   res.json({ items, nextCursor: page.nextCursor });
 });
 
-// One video, with its rating and links
+// One video, with its rating, viewers' sentiment and links
 router.get("/:id", async (req, res) => {
   const video = await videos.getVideo(req.params.id);
   if (!video) return res.status(404).json({ error: "Video not found" });
 
-  const rating = await videos.getRatingSummary(video.id);
-  res.json({ ...(await withLinks(video)), rating });
+  const [rating, sentiment, linked] = await Promise.all([
+    videos.getRatingSummary(video.id),
+    videos.getSentimentSummary(video.id),
+    withLinks(video),
+  ]);
+  res.json({ ...linked, rating, sentiment });
 });
 
 // Step 1 of posting: save the details and hand back a 15-minute upload link
@@ -133,12 +138,32 @@ router.post("/:id/comments", requireAuth, async (req, res) => {
     return res.status(400).json({ error: "Comment must be between 1 and 500 characters" });
   }
 
+  // Run both AI checks at the same time. Only the safety check can stop the comment.
+  let safety, sentiment;
+  try {
+    [safety, sentiment] = await Promise.all([ai.checkSafety(body), ai.analyseSentiment(body)]);
+  } catch (err) {
+    console.error(`Content safety unavailable: ${err.message}`);
+    return res.status(503).json({ error: "Comments are paused for a moment. Try again shortly." });
+  }
+
+  if (safety.blocked) {
+    console.log(`BLOCKED comment on video ${req.params.id} by ${req.user.sub}: ${JSON.stringify(safety.categories)}`);
+    return res.status(422).json({
+      error: "This comment can't be posted because it may be harmful or offensive. Try rewording it.",
+    });
+  }
+
   const comment = await videos.addComment({
     videoId: req.params.id,
     userId: req.user.sub,
     userName: req.user.name,
     text: body,
+    sentiment: sentiment?.label ?? null,
+    sentimentScores: sentiment?.scores ?? null,
+    safety: { checked: safety.checked, worst: safety.worst },
   });
+  console.log(`Comment on video ${req.params.id}: sentiment=${comment.sentiment} safety=${safety.worst}`);
   res.status(201).json(comment);
 });
 

@@ -26,6 +26,7 @@
 .video-page-stars { display: flex; gap: 0.4rem; flex-wrap: wrap; }
 .video-page-stars button { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
 .video-page-stars button:hover { border-color: var(--accent); }
+.video-page-mood { margin: 0 0 1rem; color: var(--muted); }
 .video-page-comment-form { display: grid; gap: 0.5rem; margin-bottom: 1rem; }
 .video-page-comment-form textarea {
   font: inherit;
@@ -43,6 +44,17 @@
   padding: 0.75rem;
 }
 .video-page-comment-list p { margin: 0.25rem 0 0; }
+.video-page-comment-head { display: flex; align-items: center; gap: 0.5rem; }
+.video-page-sentiment {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+}
+.video-page-sentiment-positive { color: #1b7f3b; }
+.video-page-sentiment-neutral { color: var(--muted); }
+.video-page-sentiment-negative { color: var(--danger); }
+.video-page-sentiment-mixed { color: #8a5a00; }
 
 @media (max-width: 720px) {
   .video-page { grid-template-columns: 1fr; }
