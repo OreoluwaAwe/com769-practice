@@ -44,9 +44,18 @@ async function deleteBlob(blobName) {
   await containers.uploads.getBlockBlobClient(blobName).deleteIfExists();
 }
 
+// Remove every file belonging to a video: the original, the converted video and the thumbnail
+async function deleteVideoFiles(video) {
+  const deletions = [];
+  if (video.blobName) deletions.push(containers.uploads.getBlockBlobClient(video.blobName).deleteIfExists());
+  if (video.playbackBlob) deletions.push(containers.media.getBlockBlobClient(video.playbackBlob).deleteIfExists());
+  if (video.thumbnailBlob) deletions.push(containers.media.getBlockBlobClient(video.thumbnailBlob).deleteIfExists());
+  await Promise.all(deletions);
+}
+
 // Put a conversion job on the queue. The worker only needs the video's ID.
 async function enqueueConversion(videoId) {
   await jobs.sendMessage(JSON.stringify({ videoId, queuedAt: new Date().toISOString() }));
 }
 
-module.exports = { getUploadUrl, getReadUrl, getBlobInfo, deleteBlob, enqueueConversion };
+module.exports = { getUploadUrl, getReadUrl, getBlobInfo, deleteBlob, deleteVideoFiles, enqueueConversion };

@@ -1,0 +1,70 @@
+.bell { position: relative; }
+
+.bell-button {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.bell-button:hover { background: var(--raised); }
+
+.bell-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.72rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--bg);
+}
+
+.bell-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  width: min(360px, calc(100vw - 1.5rem));
+  max-height: 70vh;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  padding: 0.75rem;
+}
+.bell-title { font-size: 1rem; padding: 0.25rem 0.5rem 0.5rem; }
+.bell-empty { margin: 0; padding: 0.5rem; color: var(--muted); font-size: 0.9rem; }
+
+.bell-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.bell-list a {
+  display: flex;
+  gap: 0.7rem;
+  padding: 0.6rem 0.5rem;
+  border-radius: 10px;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+.bell-list a:hover { background: var(--raised); }
+.bell-item-new a { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+
+.bell-text { display: grid; gap: 0.15rem; }
+.bell-text time { color: var(--muted); font-size: 0.78rem; }
+
+/* A coloured dot shows what kind of notification it is */
+.bell-dot { flex: none; width: 10px; height: 10px; margin-top: 0.4rem; border-radius: 50%; background: var(--muted); }
+.bell-dot-like { background: var(--accent); }
+.bell-dot-rating { background: var(--gold); }
+.bell-dot-comment { background: #8fb8ff; }
+.bell-dot-ready { background: var(--ok); }
+.bell-dot-failed { background: var(--danger); }

@@ -2,6 +2,7 @@ const { QueueClient } = require("@azure/storage-queue");
 const { BlobServiceClient } = require("@azure/storage-blob");
 const { CosmosClient } = require("@azure/cosmos");
 const { spawn } = require("child_process");
+const { randomUUID } = require("crypto");
 const fs = require("fs/promises");
 const os = require("os");
 const path = require("path");
@@ -29,7 +30,9 @@ const blobs = BlobServiceClient.fromConnectionString(config.storageConnectionStr
 const uploads = blobs.getContainerClient(config.uploadsContainer);
 const media = blobs.getContainerClient(config.mediaContainer);
 const queue = new QueueClient(config.storageConnectionString, config.queueName);
-const videos = new CosmosClient(config.cosmosConnectionString).database(config.cosmosDatabase).container("videos");
+const database = new CosmosClient(config.cosmosConnectionString).database(config.cosmosDatabase);
+const videos = database.container("videos");
+const notifications = database.container("notifications"); // partition key /userId
 
 let stopping = false;
 process.on("SIGTERM", () => {
@@ -68,6 +71,27 @@ async function readVideo(id) {
 async function updateVideo(id, changes) {
   const operations = Object.entries(changes).map(([key, value]) => ({ op: "set", path: `/${key}`, value }));
   await videos.item(id, id).patch(operations);
+}
+
+// Tell the person who posted the video that it's ready (or failed). Never stops the job if it fails.
+async function notifyOwner(video, type) {
+  if (!video?.creatorId || video.creatorId === "sample") return;
+  try {
+    await notifications.items.create({
+      id: randomUUID(),
+      userId: video.creatorId,
+      type,
+      actorName: null,
+      videoId: video.id,
+      videoTitle: video.title,
+      stars: null,
+      text: null,
+      read: false,
+      createdAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    log(`Notification not saved for ${video.id}: ${err.message}`);
+  }
 }
 
 async function convert(video) {
@@ -112,6 +136,7 @@ async function convert(video) {
       processingSeconds: Math.round((Date.now() - started) / 100) / 10,
       processedBy: os.hostname(),
     });
+    await notifyOwner(video, "ready");
   } finally {
     await fs.rm(workDir, { recursive: true, force: true });
   }
@@ -143,6 +168,7 @@ async function handle(message) {
     log(`Failed ${job.videoId}: ${err.message}`);
     if (message.dequeueCount >= MAX_ATTEMPTS) {
       await updateVideo(job.videoId, { status: "failed", failureReason: err.message.slice(0, 300) }).catch(() => {});
+      await notifyOwner(await readVideo(job.videoId).catch(() => null), "failed");
       await queue.deleteMessage(message.messageId, message.popReceipt);
       log(`Gave up on ${job.videoId} after ${MAX_ATTEMPTS} attempts`);
     }

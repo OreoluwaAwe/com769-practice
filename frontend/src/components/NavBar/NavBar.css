@@ -1,14 +1,73 @@
 .navbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: var(--nav-h);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.8rem 1.25rem;
-  background: var(--card);
+  gap: 1.5rem;
+  padding: 0 1.25rem;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--line);
 }
-.navbar-brand { font-weight: 700; color: var(--ink); text-decoration: none; }
-.navbar-links { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
-.navbar-links a { text-decoration: none; color: var(--muted); }
-.navbar-links a.active { color: var(--ink); font-weight: 600; }
-.navbar-user { color: var(--muted); }
+
+.navbar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.15rem;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  text-decoration: none;
+}
+/* The logo: a coral rounded square with a cut-out play triangle */
+.navbar-logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--accent);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 0, 38% 28%, 38% 72%, 74% 50%, 38% 28%, 0 0);
+}
+
+.navbar-links { display: flex; gap: 0.25rem; }
+.navbar-links a,
+.navbar-signin {
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 500;
+}
+.navbar-links a:hover,
+.navbar-signin:hover { color: var(--ink); background: var(--raised); }
+.navbar-links a.active { color: var(--ink); background: var(--raised); }
+
+.navbar-actions { margin-left: auto; display: flex; align-items: center; gap: 0.6rem; }
+.navbar-post { padding: 0.5rem 1rem; }
+
+.navbar-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  text-decoration: none;
+}
+.navbar-avatar.active { border-color: var(--accent); }
+.navbar-signout { padding: 0.5rem 0.9rem; font-weight: 500; }
+
+@media (max-width: 720px) {
+  .navbar { gap: 0.5rem; padding: 0 0.75rem; }
+  .navbar-brand span:last-child,
+  .navbar-signout,
+  .navbar-post span { display: none; }
+  .navbar-post { padding: 0.5rem; }
+  .navbar-links a { padding: 0.4rem 0.6rem; }
+}

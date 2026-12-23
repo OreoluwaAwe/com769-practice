@@ -2,6 +2,7 @@ const express = require("express");
 const os = require("os");
 const authRoutes = require("./routes/auth");
 const videoRoutes = require("./routes/videos");
+const notificationRoutes = require("./routes/notifications");
 
 const app = express();
 app.disable("x-powered-by"); // don't advertise that the server runs Express
@@ -20,6 +21,7 @@ app.get("/health", (req, res) => {
 
 app.use("/auth", authRoutes);
 app.use("/videos", videoRoutes);
+app.use("/notifications", notificationRoutes);
 
 app.use((req, res) => res.status(404).json({ error: "Not found" }));
 

@@ -6,8 +6,10 @@ const client = new CosmosClient(config.cosmosConnectionString);
 const database = client.database(config.cosmosDatabase);
 
 module.exports = {
-  users: database.container("users"),
-  videos: database.container("videos"),
-  comments: database.container("comments"),
-  ratings: database.container("ratings"),
+  users: database.container("users"), // partition key /id (the email)
+  videos: database.container("videos"), // partition key /id
+  comments: database.container("comments"), // partition key /videoId
+  ratings: database.container("ratings"), // partition key /videoId
+  likes: database.container("likes"), // partition key /videoId
+  notifications: database.container("notifications"), // partition key /userId
 };

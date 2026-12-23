@@ -1,0 +1,63 @@
+.explore { display: grid; gap: 1.25rem; }
+
+.explore-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.explore-search {
+  position: relative;
+  flex: 1 1 360px;
+  max-width: 560px;
+  display: flex;
+  gap: 0.5rem;
+}
+.explore-search input { padding-left: 2.6rem; border-radius: 999px; }
+.explore-search-icon {
+  position: absolute;
+  left: 0.9rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+/* Genre filter: a row of pills that scrolls sideways on small screens */
+.explore-genres {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+  scrollbar-width: thin;
+}
+.explore-genre {
+  flex: none;
+  padding: 0.4rem 0.95rem;
+  font-weight: 500;
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.explore-genre:hover { background: var(--raised); color: var(--ink); }
+.explore-genre-on,
+.explore-genre-on:hover { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+.explore-summary {
+  margin: 0;
+  min-height: 2.2rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.explore-clear { padding: 0.3rem 0.8rem; font-size: 0.85rem; font-weight: 500; }
+
+.explore-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 1rem;
+}
